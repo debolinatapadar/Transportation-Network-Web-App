@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Transportation Network</title>
+<style>
+  body { font-family: Arial; margin: 0; display: flex; }
+  #controls { width: 260px; padding: 10px; background: #f4f4f4; }
+  #canvas { flex: 1; border: 1px solid #ccc; }
+  input, button { width: 100%; margin: 5px 0; padding: 5px; }
+  #output { height: 150px; }
+</style>
+</head>
+<body>
+
+<div id="controls">
+  <h3>Cities</h3>
+  <input id="city" placeholder="City name">
+  <button onclick="addCity()">Add City</button>
+  <button onclick="removeCity()">Remove City</button>
+
+  <h3>Roads</h3>
+  <input id="src" placeholder="Source">
+  <input id="dest" placeholder="Destination">
+  <input id="weight" placeholder="Distance">
+  <button onclick="addEdge()">Add Road</button>
+  <button onclick="removeEdge()">Remove Road</button>
+
+  <h3>Algorithms</h3>
+  <input id="sourceAlgo" placeholder="Source City">
+  <button onclick="runDijkstra()">Shortest Path</button>
+  <button onclick="runBFS()">BFS</button>
+  <button onclick="runMST()">MST</button>
+</div>
+
+<canvas id="canvas" width="800" height="600"></canvas>
+
+<textarea id="output" placeholder="Output..."></textarea>
+
+<script>
+let graph = {};
+let edges = [];
+let positions = {};
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+function addCity() {
+  let c = document.getElementById('city').value;
+  if (!c) return;
+  if (!graph[c]) graph[c] = [];
+  positions[c] = { x: Math.random()*700+50, y: Math.random()*500+50 };
+  draw();
+}
+
+function removeCity() {
+  let c = document.getElementById('city').value;
+  delete graph[c];
+  delete positions[c];
+  edges = edges.filter(e => e.src !== c && e.dest !== c);
+  for (let k in graph) graph[k] = graph[k].filter(e => e.dest !== c);
+  draw();
+}
+
+function addEdge() {
+  let s = src.value, d = dest.value, w = parseInt(weight.value);
+  if (!graph[s] || !graph[d]) return;
+  graph[s].push({dest:d, weight:w});
+  graph[d].push({dest:s, weight:w});
+  edges.push({src:s, dest:d, weight:w});
+  draw();
+}
+
+function removeEdge() {
+  let s = src.value, d = dest.value;
+  graph[s] = graph[s].filter(e => e.dest !== d);
+  graph[d] = graph[d].filter(e => e.dest !== s);
+  edges = edges.filter(e => !(e.src===s && e.dest===d));
+  draw();
+}
+
+function draw() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  for (let e of edges) {
+    let p1 = positions[e.src], p2 = positions[e.dest];
+    ctx.beginPath();
+    ctx.moveTo(p1.x,p1.y);
+    ctx.lineTo(p2.x,p2.y);
+    ctx.stroke();
+    ctx.fillText(e.weight,(p1.x+p2.x)/2,(p1.y+p2.y)/2);
+  }
+  for (let c in positions) {
+    let p = positions[c];
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,15,0,2*Math.PI);
+    ctx.fillStyle = "lightblue";
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "black";
+    ctx.fillText(c,p.x-10,p.y-20);
+  }
+}
+
+function runDijkstra() {
+  let src = sourceAlgo.value;
+  let dist = {};
+  for (let c in graph) dist[c] = Infinity;
+  dist[src] = 0;
+  let pq = [[0,src]];
+
+  while (pq.length) {
+    pq.sort((a,b)=>a[0]-b[0]);
+    let [d,u] = pq.shift();
+    for (let e of graph[u]||[]) {
+      let nd = d + e.weight;
+      if (nd < dist[e.dest]) {
+        dist[e.dest] = nd;
+        pq.push([nd,e.dest]);
+      }
+    }
+  }
+
+  output.value = "";
+  for (let c in dist) {
+    output.value += `${src} -> ${c} = ${dist[c]}\n`;
+  }
+}
+
+function runBFS() {
+  let src = sourceAlgo.value;
+  let visited = new Set();
+  let q = [src];
+  visited.add(src);
+  let order = [];
+
+  while(q.length) {
+    let u = q.shift();
+    order.push(u);
+    for (let e of graph[u]||[]) {
+      if (!visited.has(e.dest)) {
+        visited.add(e.dest);
+        q.push(e.dest);
+      }
+    }
+  }
+
+  output.value = "Traversal: " + order.join(", ") + "\n";
+  if (order.length === Object.keys(graph).length)
+    output.value += "All reachable";
+  else
+    output.value += "Some unreachable";
+}
+
+function runMST() {
+  let parent = {};
+  for (let c in graph) parent[c]=c;
+
+  function find(x){
+    if(parent[x]!==x) parent[x]=find(parent[x]);
+    return parent[x];
+  }
+
+  function union(a,b){ parent[find(a)] = find(b); }
+
+  let sorted = [...edges].sort((a,b)=>a.weight-b.weight);
+  let total=0;
+  output.value="MST Edges:\n";
+
+  for(let e of sorted){
+    if(find(e.src)!==find(e.dest)){
+      union(e.src,e.dest);
+      total+=e.weight;
+      output.value += `${e.src}-${e.dest}: ${e.weight}\n`;
+    }
+  }
+  output.value += `Total Cost: ${total}`;
+}
+</script>
+
+</body>
+</html>
